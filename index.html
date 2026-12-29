@@ -682,6 +682,9 @@ function resetAll(){S={A:defaultState(),B:defaultState()};SET.hA=SET.hB='';SET.h
 
 
 /* ===================== LOCATION / BUILDINGS ===================== */
+/* Buildings that everyone sees in the list. A building saved in the browser under the same name wins. */
+const BUILTIN={LPA:{st:'NJ',cty:'Essex',vbp:1}};
+const getB=n=>SET.bldgs[n]||BUILTIN[n];
 const ST_NAMES={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',PR:'Puerto Rico',GU:'Guam',VI:'Virgin Islands',AS:'American Samoa',MP:'Northern Mariana Islands'};
 const $=id=>document.getElementById(id);
 function fillStates(){
@@ -692,7 +695,7 @@ function fillCounties(){
   $('cty').innerHTML='<option value="">— county —</option>'+rows.map(r=>`<option value="${r[0]}">${r[0]}</option>`).join('');
 }
 function fillBldgs(){
-  $('bldg').innerHTML='<option value="">— choose —</option>'+Object.keys(SET.bldgs).sort().map(n=>`<option>${n.replace(/</g,'&lt;')}</option>`).join('');
+  $('bldg').innerHTML='<option value="">— choose —</option>'+[...new Set([...Object.keys(BUILTIN),...Object.keys(SET.bldgs)])].sort().map(n=>`<option>${n.replace(/</g,'&lt;')}</option>`).join('');
 }
 function applyCounty(){
   const r=(WI_DATA[SET.st]||[]).find(x=>x[0]===SET.cty);
@@ -704,7 +707,7 @@ function initLocation(){
   fillStates(); $('st').value=SET.st; fillCounties(); $('cty').value=SET.cty; fillBldgs(); applyCounty();
   $('st').addEventListener('change',()=>{SET.st=$('st').value;SET.cty='';fillCounties();$('bldg').value='';applyCounty();update();});
   $('cty').addEventListener('change',()=>{SET.cty=$('cty').value;$('bldg').value='';applyCounty();update();});
-  $('bldg').addEventListener('change',()=>{const b=SET.bldgs[$('bldg').value];if(!b)return;
+  $('bldg').addEventListener('change',()=>{const b=getB($('bldg').value);if(!b)return;
     SET.st=b.st;SET.cty=b.cty;$('st').value=b.st;fillCounties();$('cty').value=b.cty;applyCounty();
     if(b.wi!=null){$('wi').value=b.wi;} if(b.vbp!=null)$('vbp').value=b.vbp; update();});
   $('saveB').addEventListener('click',()=>{$('nameBox').classList.remove('hidden');$('bname').value=$('bldg').value||'';$('bname').focus();});
