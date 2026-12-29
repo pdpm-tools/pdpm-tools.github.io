@@ -79,6 +79,13 @@ aside{position:sticky;top:12px}
 .ntagrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;max-height:520px;overflow:auto}
 @media(max-width:760px){.ntagrid{grid-template-columns:1fr}}
 .ptsb{display:inline-block;min-width:26px;text-align:center;font-size:13.5px;font-weight:800;background:var(--c5);color:#fff;border-radius:12px;padding:1px 6px;margin-right:3px}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.hgrid{grid-template-columns:1fr}}
+.hbox{border:2px solid var(--line);border-radius:10px;padding:14px}
+.hbox label{font-weight:700;display:block}
+.hbox input{display:block;box-sizing:border-box;width:100%;margin-top:6px;font:800 28px/1.2 Consolas,ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase;padding:9px 12px;border:2px solid var(--line);border-radius:8px;color:var(--navy);background:#fff}
+.hbox .dec{margin-top:10px;font-size:15.5px;line-height:1.5;min-height:48px}
+.layout.wide{grid-template-columns:minmax(0,1fr)}
 .why{font-size:14.5px;color:var(--muted);margin-top:8px}
 .why b{color:var(--ink)}
 .chg{font-size:13.5px}
@@ -96,6 +103,10 @@ footer{padding:6px 26px 34px;font-size:14px;color:var(--muted)}
 }
 @media(max-width:600px){
  .gg th:last-child,.gg td:last-child{display:none}
+ #hOut .rates th:nth-child(2),#hOut .rates td:nth-child(2),#hOut .rates th:nth-child(3),#hOut .rates td:nth-child(3){display:none}
+ #hOut .rates td,#hOut .rates th,#cmpOut .rates td,#cmpOut .rates th{padding:7px 5px;font-size:14px}
+ #cmpOut .rates{display:block;overflow-x:auto}
+ #hOut .kpis{grid-template-columns:1fr}
  .gg td:nth-child(2){width:58%}
  .layout,.settings{padding-left:12px;padding-right:12px}
  .card .body{padding:12px}
@@ -134,10 +145,12 @@ footer{padding:6px 26px 34px;font-size:14px;color:var(--muted)}
     <button data-tab="A" class="on">1 · 5-Day / Current</button>
     <button data-tab="B">2 · IPA (proposed)</button>
     <button data-tab="C">3 · Should I do the IPA?</button>
+    <button data-tab="H">4 · Compare two HIPPS codes</button>
   </div>
   <div id="formA" class="form"></div>
   <div id="formB" class="form hidden"></div>
   <div id="compare" class="hidden"></div>
+  <div id="hippsTab" class="hidden"></div>
 </main>
 <aside id="resultsBox"><div id="results"></div></aside>
 </div>
@@ -554,6 +567,11 @@ function renderCompare(cA,cB){
     const f=()=>{SET.ard=Math.min(100,Math.max(1,+a.value||14));SET.end=Math.min(100,Math.max(SET.ard,+e.value||30));update();};
     a.addEventListener('input',f); e.addEventListener('input',f);
   }
+  if(a0()){box.querySelector('#ard').value=SET.ard;} if(e0()){box.querySelector('#endd').value=SET.end;}
+  compareOut(cA,cB);
+}
+const a0=()=>document.activeElement!==document.getElementById('ard'), e0=()=>document.activeElement!==document.getElementById('endd');
+function compareOut(cA,cB,outId){
   const ard=SET.ard,end=Math.max(SET.end,ard);
   let tA=0,tB=0,rows='';
   for(let d=ard;d<=end;d++){
@@ -562,15 +580,21 @@ function renderCompare(cA,cB){
   }
   const diff=tB-tA, days=end-ard+1, pdA=dayPay(cA,ard), pdB=dayPay(cB,ard);
   const cls=Math.abs(diff)<1?'even':diff>0?'good':'bad';
-  const msg=cls==='even'?'No payment difference — the IPA would not change reimbursement.'
+  let msg=cls==='even'?'No payment difference — the IPA would not change reimbursement.'
     :diff>0?`Doing the IPA would <b>increase</b> reimbursement by <b>${money(diff)}</b> over ${days} day${days>1?'s':''} (${money(diff/days)}/day).`
     :`Doing the IPA would <b>decrease</b> reimbursement by <b>${money(-diff)}</b> over ${days} day${days>1?'s':''} — the new rate applies even if it's lower, so don't do this IPA for payment.`;
+  if(outId){
+    const span=days===1?`on day ${ard}`:`from day ${ard} to day ${end}`;
+    msg=cls==='even'?'<b>No difference.</b><br>Both codes pay the same, so the IPA would not change payment.'
+     :diff>0?`<b>Yes, the IPA is worth it.</b><br>It pays <b>${money(diff)}</b> more ${span} (${money(diff/days)} more per day on average).`
+     :`<b>No, the IPA is not worth it.</b><br>It pays <b>${money(-diff)}</b> less ${span} (${money(-diff/days)} less per day on average).`;
+  }
   const comps=['PT','OT','SLP','Nursing','NTA','Non-case-mix'];
   const groups={PT:[cA.ptGroup,cB.ptGroup],OT:[cA.ptGroup,cB.ptGroup],SLP:[cA.slpGroup,cB.slpGroup],Nursing:[cA.nGroup,cB.nGroup],NTA:[cA.ntaGroup,cB.ntaGroup],'Non-case-mix':['—','—']};
-  document.getElementById('cmpOut').innerHTML=`
+  document.getElementById(outId||'cmpOut').innerHTML=`
    <div class="verdict ${cls}">${msg}</div>
    <div class="card"><h2>Rate on the IPA ARD (day ${ard})<span class="pill">${hipps(cA,'1')} [${cA.ptGroup}] → ${hipps(cB,'0')} [${cB.ptGroup}]</span></h2><div class="body">
-    <table><thead><tr><th>Component</th><th>5-Day</th><th>IPA</th><th class="num">5-Day $</th><th class="num">IPA $</th><th class="num">Change</th></tr></thead><tbody>
+    <table class="rates"><thead><tr><th>Component</th><th>5-Day</th><th>IPA</th><th class="num">5-Day $</th><th class="num">IPA $</th><th class="num">Change</th></tr></thead><tbody>
     ${comps.map(k=>{const dl=pdB[k]-pdA[k];return `<tr><td>${k}</td><td>${groups[k][0]}</td><td>${groups[k][1]}</td><td class="num">${money(pdA[k])}</td><td class="num">${money(pdB[k])}</td><td class="num ${Math.abs(dl)<0.005?'':dl>0?'up':'down'}">${Math.abs(dl)<0.005?'—':(dl>0?'+':'-')+money(Math.abs(dl))}</td></tr>`}).join('')}
     <tr><td><b>Total per diem</b></td><td></td><td></td><td class="num"><b>${money(pdA.total)}</b></td><td class="num"><b>${money(pdB.total)}</b></td><td class="num ${diff>=0?'up':'down'}"><b>${(pdB.total-pdA.total>=0?'+':'-')+money(Math.abs(pdB.total-pdA.total))}</b></td></tr>
     </tbody></table>
@@ -586,6 +610,60 @@ function renderCompare(cA,cB){
      <li>An IPA does not change the stay's day count: PT/OT variable per diem continues from the stay day, and NTA does not get a new ×3 period.</li>
     </ul></div></div>`;
 }
+/* ===================== COMPARE TWO HIPPS CODES ===================== */
+const NLET='ABCDEFGHIJKLMNOPQRSTUVWXY';
+function fromHipps(raw,ai,hiv){
+  const v=(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,''), who=ai==='1'?'5-Day':'IPA';
+  if(!v)return{empty:true};
+  if(v==='ZZZZZ')return{err:'ZZZZZ is the default code. It has no PDPM groups to compare.'};
+  const lim=[['PT/OT',L16.slice(0,16)],['SLP',L16.slice(0,12)],['Nursing',NLET],['NTA',L16.slice(0,6)]];
+  for(let i=0;i<Math.min(4,v.length);i++)if(!lim[i][1].includes(v[i]))return{err:`Character ${i+1} (${lim[i][0]}) must be a letter from A to ${lim[i][1].slice(-1)}. You typed ${v[i]}.`};
+  if(v.length<4)return{err:'Keep typing: the code needs at least the first 4 letters.',soft:true};
+  if(v.length>5)return{err:'A HIPPS code has 5 characters.'};
+  let warn='';
+  if(v.length===5&&v[4]!==ai){
+    if(!/[01]/.test(v[4]))return{err:`The last character of ${ai==='1'?'a 5-Day':'an IPA'} code must be ${ai}. You typed ${v[4]}.`};
+    warn=`This code ends in ${v[4]}, which is ${v[4]==='1'?'a 5-Day':'an IPA'} code. Check that it is in the right box (${who} codes end in ${ai}).`;
+  }
+  const pt=L16.indexOf(v[0]),sl=L16.indexOf(v[1]),n=NLET.indexOf(v[2]),nt=L16.indexOf(v[3]);
+  return{warn,ptIdx:pt,slpIdx:sl,nIdx:n,ntaIdx:nt,ptGroup:'T'+v[0]+' ('+['0-5','6-9','10-23','24'][pt%4]+')',ptCMI:PT_CMI[pt],otCMI:OT_CMI[pt],
+    slpGroup:'S'+v[1],slpCMI:SLP_CMI[sl],nGroup:NURS[n][0],nCMI:NURS[n][1],hivAdj:hiv?1.18:1,ntaGroup:'N'+v[3],ntaCMI:NTA_CMI[nt]};
+}
+function renderHipps(){
+  const box=document.getElementById('hippsTab');
+  if(!box.dataset.built){
+    const inp=(id,l,ph)=>`<div class="hbox"><label>${l}<input id="${id}" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${ph}"></label><div class="dec" id="${id}D" aria-live="polite"></div></div>`;
+    box.innerHTML=`<div class="card"><h2>Is the IPA worth it?</h2><div class="body">
+      <div class="hgrid">${inp('hA','5-Day HIPPS code','KAXF1')}${inp('hB','IPA HIPPS code','KBQD0')}</div>
+      <div class="row" style="margin-top:16px">
+       <label>IPA ARD (day of stay) <input type="number" id="hard" min="2" max="100" style="width:80px"></label>
+       <label>Expected last covered day <input type="number" id="hend" min="2" max="100" style="width:80px"></label>
+       <button class="btn no-print" id="hclr">Clear codes</button>
+      </div>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="hhiv"><span>HIV/AIDS on the SNF claim <small>(adds 18% to Nursing; the HIPPS code doesn’t show it)</small></span></label>
+      <div class="why" id="hloc"></div>
+     </div></div><div id="hOut"></div>`;
+    box.dataset.built=1;
+    $('hA').value=SET.hA||'';$('hB').value=SET.hB||'';$('hhiv').checked=!!SET.hHiv;$('hard').value=SET.ard;$('hend').value=SET.end;
+    ['hA','hB'].forEach(i=>$(i).addEventListener('input',()=>{SET[i]=$(i).value.trim().toUpperCase();update();}));
+    $('hhiv').addEventListener('change',()=>{SET.hHiv=$('hhiv').checked;update();});
+    const f=()=>{SET.ard=Math.min(100,Math.max(2,+$('hard').value||14));SET.end=Math.min(100,Math.max(SET.ard,+$('hend').value||30));update();};
+    $('hard').addEventListener('input',f);$('hend').addEventListener('input',f);
+    ['hard','hend'].forEach(i=>$(i).addEventListener('blur',renderHipps));
+    $('hclr').addEventListener('click',()=>{SET.hA=SET.hB='';$('hA').value=$('hB').value='';update();$('hA').focus();});
+  }
+  if(document.activeElement!==$('hard'))$('hard').value=SET.ard;
+  if(document.activeElement!==$('hend'))$('hend').value=SET.end;
+  const a=fromHipps(SET.hA,'1',SET.hHiv),b=fromHipps(SET.hB,'0',SET.hHiv);
+  const dec=(id,c)=>{$(id+'D').innerHTML=c.empty?'<span class="note">Type or paste the code.</span>':c.err?`<span class="${c.soft?'note':'down'}">${c.err.replace(/</g,'&lt;')}</span>`
+    :`PT/OT <b>${c.ptGroup}</b> · SLP <b>${c.slpGroup}</b> · Nursing <b>${c.nGroup}</b> · NTA <b>${c.ntaGroup}</b><br><b>${money(dayPay(c,SET.ard).total)}</b> on day ${SET.ard}${c.warn?`<br><span class="down">⚠ ${c.warn}</span>`:''}`;};
+  dec('hA',a);dec('hB',b);
+  $('hloc').innerHTML=(SET.cty?`Dollars use <b>${SET.cty}, ${SET.st}</b>, wage index ${SET.wi.toFixed(4)}.`:SET.wi===1?'<span class="down">Pick the building or county at the top so the dollar amounts are right. They now use a wage index of 1.0000.</span>':`Dollars use wage index ${SET.wi.toFixed(4)}, ${SET.area}.`)+' FY 2027 rates (Oct 1, 2026 – Sep 30, 2027). Medicare Part A only.';
+  const ok=!a.empty&&!a.err&&!b.empty&&!b.err;
+  if(ok)compareOut(a,b,'hOut');else $('hOut').innerHTML='';
+  if(document.getElementById('hippsTab').classList.contains('hidden'))return;
+  $('mtxt').innerHTML=ok?`5-Day ${money(dayPay(a,SET.ard).total)} · IPA ${money(dayPay(b,SET.ard).total)}<br>on day ${SET.ard}`:'Enter both HIPPS codes';
+}
 function update(){
   SET.area=document.getElementById('area').value;
   SET.wi=+document.getElementById('wi').value||0;
@@ -597,16 +675,17 @@ function update(){
    `<div class="note" style="margin-top:-4px">${SET.area==='urban'?'Urban':'Rural'} · wage index ${SET.wi.toFixed(4)} · labor share ${(SET.ls*100).toFixed(1)}% · VBP ×${SET.vbp}</div>`;
   renderCompare(cA,cB);
   document.getElementById('mtxt').innerHTML=`5-Day <b>${hipps(cA,'1')}</b> ${money(dayPay(cA,4).total)}/day<br>IPA <b>${hipps(cB,'0')}</b> ${money(dayPay(cB,4).total)}/day`;
+  renderHipps();
   save();
 }
-function resetAll(){S={A:defaultState(),B:defaultState()};sync('A');sync('B');update();}
+function resetAll(){S={A:defaultState(),B:defaultState()};SET.hA=SET.hB='';SET.hHiv=false;if($('hA')){$('hA').value=$('hB').value='';$('hhiv').checked=false;}sync('A');sync('B');update();}
 
 
 /* ===================== LOCATION / BUILDINGS ===================== */
 const ST_NAMES={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',PR:'Puerto Rico',GU:'Guam',VI:'Virgin Islands',AS:'American Samoa',MP:'Northern Mariana Islands'};
 const $=id=>document.getElementById(id);
 function fillStates(){
-  $('st').innerHTML='<option value="">— state —</option>'+Object.keys(WI_DATA).sort((a,b)=>(ST_NAMES[a]||a).localeCompare(ST_NAMES[b]||b)).map(s=>`<option value="${s}">${ST_NAMES[s]||s}</option>`).join('');
+  $('st').innerHTML='<option value="">— state —</option>'+Object.keys(WI_DATA).sort().map(s=>`<option value="${s}">${ST_NAMES[s]?s+' - '+ST_NAMES[s]:s}</option>`).join('');
 }
 function fillCounties(){
   const rows=WI_DATA[SET.st]||[];
@@ -649,6 +728,11 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
   document.getElementById('formA').classList.toggle('hidden',t!=='A');
   document.getElementById('formB').classList.toggle('hidden',t!=='B');
   document.getElementById('compare').classList.toggle('hidden',t!=='C');
+  document.getElementById('hippsTab').classList.toggle('hidden',t!=='H');
+  document.getElementById('resultsBox').classList.toggle('hidden',t==='H');
+  document.querySelector('.layout').classList.toggle('wide',t==='H');
+  document.querySelector('#mbar button').classList.toggle('hidden',t==='H');
+  update();
 }));
 update();
 </script>
